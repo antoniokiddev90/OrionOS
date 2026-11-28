@@ -31,7 +31,7 @@ void kernel_main(uint32_t mb_magic, uint32_t mb_info) {
         kprintf("GRUB framebuffer unavailable; VGA text mode active\n");
     }
 
-    if (e1000_init() != 0) kprintf("E1000 controller unavailable\n");
+    if (e1000_init() != 0) kprintf("E1000 initialization failed\n");
     else {
         kprintf("E1000 initialized\n");
         if (net_init() != 0) kprintf("Network stack unavailable\n");
