@@ -26,7 +26,6 @@ CFILES=kernel/main.c \
        kernel/x64/e1000.c \
 	       kernel/net/net.c \
 	       kernel/x64/uart.c \
-       kernel/x64/vga.c \
        kernel/log/log.c \
        kernel/log/kprintf.c \
        kernel/x64/paging.c \

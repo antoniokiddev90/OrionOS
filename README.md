@@ -1,4 +1,4 @@
-# OrionOS v0.07
+# OrionOS v0.08
 
 OrionOS is a minimal operating system written in C and NASM.
 
@@ -25,6 +25,8 @@ OrionOS is a minimal operating system written in C and NASM.
 - Net stack
 - Net shell utils (ping, wget etc.)
 - package manager
+- IPC
+- framebuffer driver
 
 ## Architecture
 

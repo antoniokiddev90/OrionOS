@@ -29,4 +29,6 @@ int framebuffer_active(void);
 int64_t framebuffer_read(uint64_t offset, void *buffer, size_t size);
 int64_t framebuffer_write(uint64_t offset, const void *buffer, size_t size);
 int framebuffer_ioctl(unsigned long request, void *argument);
+void framebuffer_console_clear(void);
+void framebuffer_console_putc(char value);
 #endif

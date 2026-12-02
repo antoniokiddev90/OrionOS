@@ -7,7 +7,6 @@
 #include "../x64/paging.h"
 #include "../x64/mb2.h"
 #include "../x64/atkbd.h"
-#include "../x64/vga.h"
 #include "../log/kprintf.h"
 
 #define PARTITION_MAX 32
