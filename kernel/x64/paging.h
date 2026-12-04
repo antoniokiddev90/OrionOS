@@ -35,6 +35,7 @@ int paging_map_range(uint64_t va, uint64_t pa, uint64_t size, uint64_t flags);
 int paging_map_user_page(uint64_t va, uint64_t pa);
 int paging_map_user_page_in(uint64_t *pml4, uint64_t va, uint64_t pa);
 int paging_map_user_page_access_in(uint64_t *pml4, uint64_t va, uint64_t pa, int writable);
+int paging_map_user_page_protection_in(uint64_t *pml4, uint64_t va, uint64_t pa, int writable, int executable);
 int paging_unmap_user_page_in(uint64_t *pml4, uint64_t va, uint64_t *physical);
 int paging_clone_user_pages(uint64_t *source, uint64_t *destination);
 #endif

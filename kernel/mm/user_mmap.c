@@ -19,7 +19,7 @@ static void release_range(struct task *task, uint64_t address, uint64_t size) {
     }
 }
 
-static int back_range(struct task *task, uint64_t address, uint64_t size, int writable, int descriptor, uint64_t file_offset, int file_backed) {
+static int back_range(struct task *task, uint64_t address, uint64_t size, int writable, int executable, int descriptor, uint64_t file_offset, int file_backed) {
     uint64_t offset = 0;
     for (; offset < size; offset += PAGE_SIZE) {
         uint64_t physical = pmm_alloc_frame();
@@ -30,7 +30,7 @@ static int back_range(struct task *task, uint64_t address, uint64_t size, int wr
             pmm_free_frame(physical);
             break;
         }
-        if (paging_map_user_page_access_in(task->pml4, address + offset, physical, writable) != 0) {
+        if (paging_map_user_page_protection_in(task->pml4, address + offset, physical, writable, executable) != 0) {
             pmm_free_frame(physical);
             break;
         }
@@ -65,7 +65,8 @@ int64_t user_mmap(uint64_t address, uint64_t length, uint64_t protection, uint64
     }
     if (protection != USER_MMAP_PROT_NONE) {
         int writable = (protection & USER_MMAP_PROT_WRITE) != 0;
-        if (back_range(task, start, size, writable, descriptor, file_offset, file_backed) != 0) return -1;
+        int executable = (protection & USER_MMAP_PROT_EXEC) != 0;
+        if (back_range(task, start, size, writable, executable, descriptor, file_offset, file_backed) != 0) return -1;
     }
     if (start + size > task->mmap_next) task->mmap_next = start + size;
     return (int64_t)start;

@@ -4,6 +4,7 @@
 
 static uint64_t *kernel_pml4;
 static uint64_t *current_pml4;
+static int nx_enabled;
 
 static uint64_t read_cr3(void) {
     uint64_t value;
@@ -21,6 +22,25 @@ static uint64_t *alloc_table(void) {
     uint64_t *table = (uint64_t *)physical;
     for (size_t i = 0; i < 512; ++i) table[i] = 0;
     return table;
+}
+
+static int paging_enable_nx(void) {
+    uint32_t eax = 0x80000000U;
+    uint32_t ebx = 0;
+    uint32_t ecx = 0;
+    uint32_t edx = 0;
+    __asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "+c"(ecx), "=d"(edx));
+    if (eax < 0x80000001U) return 0;
+    eax = 0x80000001U;
+    ecx = 0;
+    __asm__ volatile("cpuid" : "+a"(eax), "=b"(ebx), "+c"(ecx), "=d"(edx));
+    if (!(edx & (1U << 20))) return 0;
+    uint32_t efer_low;
+    uint32_t efer_high;
+    __asm__ volatile("rdmsr" : "=a"(efer_low), "=d"(efer_high) : "c"(0xC0000080U));
+    efer_low |= 1U << 11;
+    __asm__ volatile("wrmsr" : : "c"(0xC0000080U), "a"(efer_low), "d"(efer_high));
+    return 1;
 }
 
 static uint64_t *walk_table(uint64_t *pml4, uint64_t va, int create) {
@@ -44,6 +64,7 @@ static uint64_t *walk_table(uint64_t *pml4, uint64_t va, int create) {
 void paging_init(void) {
     kernel_pml4 = (uint64_t *)(read_cr3() & PTE_ADDR_MASK);
     current_pml4 = kernel_pml4;
+    nx_enabled = paging_enable_nx();
     if (!(kernel_pml4[511] & PTE_PRESENT)) {
         uint64_t *pdpt = alloc_table();
         if (pdpt) kernel_pml4[511] = (uint64_t)pdpt | PTE_PRESENT | PTE_WRITE;
@@ -106,8 +127,14 @@ int paging_map_user_page(uint64_t va, uint64_t pa) { return map_user_page(curren
 
 int paging_map_user_page_in(uint64_t *pml4, uint64_t va, uint64_t pa) { return map_user_page(pml4, va, pa, PTE_WRITE); }
 
+int paging_map_user_page_protection_in(uint64_t *pml4, uint64_t va, uint64_t pa, int writable, int executable) {
+    uint64_t flags = writable ? PTE_WRITE : 0;
+    if (!executable && nx_enabled) flags |= PTE_NX;
+    return map_user_page(pml4, va, pa, flags);
+}
+
 int paging_map_user_page_access_in(uint64_t *pml4, uint64_t va, uint64_t pa, int writable) {
-    return map_user_page(pml4, va, pa, writable ? PTE_WRITE : 0);
+    return paging_map_user_page_protection_in(pml4, va, pa, writable, 1);
 }
 
 int paging_unmap_user_page_in(uint64_t *pml4, uint64_t va, uint64_t *physical) {
@@ -177,7 +204,7 @@ int paging_clone_user_pages(uint64_t *source, uint64_t *destination) {
         uint8_t *to = (uint8_t *)physical;
         uint8_t *from = (uint8_t *)(entry & PTE_ADDR_MASK);
         for (size_t i = 0; i < PAGE_SIZE; ++i) to[i] = from[i];
-        if (paging_map_user_page_access_in(destination, va, physical, (entry & PTE_WRITE) != 0) != 0) {
+        if (paging_map_user_page_protection_in(destination, va, physical, (entry & PTE_WRITE) != 0, (entry & PTE_NX) == 0) != 0) {
             pmm_free_frame(physical);
             return -1;
         }
