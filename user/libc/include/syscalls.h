@@ -44,7 +44,8 @@ enum {
     ORION_SYS_DHCP_RENEW = 40,
     ORION_SYS_IOCTL = 41,
     ORION_SYS_IPC_SEND = 42,
-    ORION_SYS_IPC_RECEIVE = 43
+    ORION_SYS_IPC_RECEIVE = 43,
+    ORION_SYS_GETPPID = 44
 };
 long orion_syscall0(uint64_t number);
 long orion_syscall1(uint64_t number, uint64_t first);

@@ -66,6 +66,7 @@ int getdents64(int descriptor, void *buffer, size_t size) { return (int)orion_sy
 int chdir(const char *path) { return (int)orion_syscall1(ORION_SYS_CHDIR, (uint64_t)path); }
 char *getcwd(char *buffer, size_t size) { return (char *)orion_syscall2(ORION_SYS_GETCWD, (uint64_t)buffer, size); }
 pid_t getpid(void) { return (pid_t)orion_syscall0(ORION_SYS_GETPID); }
+pid_t getppid(void) { return (pid_t)orion_syscall0(ORION_SYS_GETPPID); }
 void sched_yield(void) { (void)orion_syscall0(ORION_SYS_YIELD); }
 int dup(int descriptor) { return (int)orion_syscall1(ORION_SYS_DUP, (uint64_t)descriptor); }
 int access(const char *path, int mode) { return (int)orion_syscall2(ORION_SYS_ACCESS, (uint64_t)path, (uint64_t)mode); }

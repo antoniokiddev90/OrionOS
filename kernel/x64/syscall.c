@@ -57,6 +57,7 @@
 #define SYS_IOCTL 41
 #define SYS_IPC_SEND 42
 #define SYS_IPC_RECEIVE 43
+#define SYS_GETPPID 44
 #define USER_ARG_MAX 16
 #define USER_STRING_MAX 255
 #define USER_IO_MAX 65536
@@ -202,6 +203,10 @@ static int resolve_path(const char *path, char *output) {
 static uint64_t sys_getuid(void) {
     struct task *task = task_current();
     return task ? task->ruid : (uint64_t)-1;
+}
+static uint64_t sys_getppid(void) {
+    struct task *task = task_current();
+    return task ? task->parent_pid : 0;
 }
 
 static uint64_t sys_getgid(void) {
@@ -484,6 +489,7 @@ uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3
             struct task *task = task_current();
             return task ? task->pid : 0;
         }
+        case SYS_GETPPID: return sys_getppid();
         case SYS_EXIT: task_exit((uint32_t)a1); return 0;
         case SYS_YIELD: sched_set_need_resched(); return 0;
         case SYS_DUP: return (uint64_t)vfs_dup((int)a1);

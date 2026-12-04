@@ -25,6 +25,7 @@ int getdents64(int descriptor, void *buffer, size_t size);
 int chdir(const char *path);
 char *getcwd(char *buffer, size_t size);
 pid_t getpid(void);
+pid_t getppid(void);
 void sched_yield(void);
 int dup(int descriptor);
 int access(const char *path, int mode);
