@@ -9,6 +9,6 @@
 #define USER_MMAP_MAP_PRIVATE 0x02
 #define USER_MMAP_MAP_FIXED 0x10
 #define USER_MMAP_MAP_ANONYMOUS 0x20
-int64_t user_mmap(uint64_t address, uint64_t length, uint64_t protection, uint64_t flags);
+int64_t user_mmap(uint64_t address, uint64_t length, uint64_t protection, uint64_t flags, int descriptor, uint64_t file_offset);
 int64_t user_munmap(uint64_t address, uint64_t length);
 #endif

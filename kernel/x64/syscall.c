@@ -429,7 +429,7 @@ static uint64_t sys_ipc_receive(uint64_t sender_filter, uint64_t address, size_t
     return (uint64_t)ipc_receive(task->pid, sender_filter, (void *)address, capacity, sender_address ? (uint64_t *)sender_address : NULL);
 }
 
-uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t *frame) {
+uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t *frame) {
     switch (number) {
         case SYS_WRITE: return sys_write((int)a1, a2, (size_t)a3);
         case SYS_READ: return sys_read((int)a1, a2, (size_t)a3);
@@ -510,7 +510,7 @@ uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3
             return (uint64_t)vfs_chown(path, (uint32_t)a2, (uint32_t)a3);
         }
         case SYS_GETTICKS: return pit_ticks();
-        case SYS_MMAP: return (uint64_t)user_mmap(a1, a2, a3, a4);
+        case SYS_MMAP: return (uint64_t)user_mmap(a1, a2, a3, a4, (int)a5, a6);
         case SYS_MUNMAP: return (uint64_t)user_munmap(a1, a2);
         case SYS_SOCKET: return sys_socket(a1, a2, a3);
         case SYS_BIND: return sys_bind(a1, a2, a3);
@@ -525,7 +525,7 @@ uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3
         case SYS_IOCTL: return sys_ioctl((int)a1, (unsigned long)a2, a3);
         case SYS_IPC_SEND: return sys_ipc_send(a1, a2, (size_t)a3);
         case SYS_IPC_RECEIVE: return sys_ipc_receive(a1, a2, (size_t)a3, a4);
-        default: (void)a4; (void)a5; return (uint64_t)-1;
+        default: (void)a4; (void)a5; (void)a6; return (uint64_t)-1;
     }
 }
 void syscall_init(void) {

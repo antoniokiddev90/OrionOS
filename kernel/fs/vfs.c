@@ -372,6 +372,26 @@ int64_t vfs_read(int descriptor, void *buffer, size_t size) {
     }
     return -1;
 }
+int64_t vfs_read_at(int descriptor, uint64_t offset, void *buffer, size_t size) {
+    if (descriptor < 0 || descriptor >= VFS_MAX_OPEN || !descriptors[descriptor].used || (!buffer && size)) return -1;
+    struct vfs_descriptor *item = &descriptors[descriptor];
+    if ((item->flags & 3) == VFS_O_WRONLY) return -1;
+    if (item->kind == VFS_KIND_EXT2) {
+        if (offset >= item->file.size) return 0;
+        uint64_t available = item->file.size - offset;
+        if (size > available) size = (size_t)available;
+        return ext2_read(&item->file, offset, buffer, size);
+    }
+    if (item->kind == VFS_KIND_TMP) {
+        struct tmp_file *file = &tmp_files[item->tmp_index];
+        if (offset >= file->size) return 0;
+        size_t available = file->size - (size_t)offset;
+        if (size > available) size = available;
+        for (size_t i = 0; i < size; ++i) ((uint8_t *)buffer)[i] = file->data[(size_t)offset + i];
+        return (int64_t)size;
+    }
+    return -1;
+}
 int64_t vfs_write(int descriptor, const void *buffer, size_t size) {
     if (descriptor < 0 || descriptor >= VFS_MAX_OPEN || !descriptors[descriptor].used || (!buffer && size)) return -1;
     struct vfs_descriptor *item = &descriptors[descriptor];

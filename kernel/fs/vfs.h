@@ -24,6 +24,7 @@ int vfs_init(void);
 int vfs_open(const char *path);
 int vfs_open_flags(const char *path, int flags, uint32_t mode);
 int64_t vfs_read(int descriptor, void *buffer, size_t size);
+int64_t vfs_read_at(int descriptor, uint64_t offset, void *buffer, size_t size);
 int64_t vfs_write(int descriptor, const void *buffer, size_t size);
 int64_t vfs_getdents(int descriptor, void *buffer, size_t size);
 int vfs_close(int descriptor);
