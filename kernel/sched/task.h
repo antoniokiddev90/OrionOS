@@ -2,6 +2,8 @@
 #define SCHED_TASK_H
 #include <stdint.h>
 #include <stddef.h>
+struct shm_handle;
+struct shm_mapping;
 #define TASK_READY 1
 #define TASK_RUNNING 2
 #define TASK_DEAD 3
@@ -19,6 +21,9 @@ struct task {
     char cwd[256];
     struct task *next;
     uint64_t mmap_next;
+    uint64_t shm_next_handle;
+    struct shm_handle *shm_handles;
+    struct shm_mapping *shm_mappings;
     uint32_t uid;
     uint32_t gid;
     uint32_t ruid;

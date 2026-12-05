@@ -45,7 +45,10 @@ enum {
     ORION_SYS_IOCTL = 41,
     ORION_SYS_IPC_SEND = 42,
     ORION_SYS_IPC_RECEIVE = 43,
-    ORION_SYS_GETPPID = 44
+    ORION_SYS_GETPPID = 44,
+    ORION_SYS_SHM_CREATE = 45,
+    ORION_SYS_SHM_MAP = 46,
+    ORION_SYS_SHM_CLOSE = 47
 };
 long orion_syscall0(uint64_t number);
 long orion_syscall1(uint64_t number, uint64_t first);

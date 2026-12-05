@@ -8,6 +8,7 @@
 #include "../x64/paging.h"
 #include "../mm/heap.h"
 #include "../mm/user_mmap.h"
+#include "../mm/shared_memory.h"
 #include "../x64/pit.h"
 #include "../net/net.h"
 #include "../ipc/ipc.h"
@@ -58,6 +59,9 @@
 #define SYS_IPC_SEND 42
 #define SYS_IPC_RECEIVE 43
 #define SYS_GETPPID 44
+#define SYS_SHM_CREATE 45
+#define SYS_SHM_MAP 46
+#define SYS_SHM_CLOSE 47
 #define USER_ARG_MAX 16
 #define USER_STRING_MAX 255
 #define USER_IO_MAX 65536
@@ -531,6 +535,9 @@ uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3
         case SYS_IOCTL: return sys_ioctl((int)a1, (unsigned long)a2, a3);
         case SYS_IPC_SEND: return sys_ipc_send(a1, a2, (size_t)a3);
         case SYS_IPC_RECEIVE: return sys_ipc_receive(a1, a2, (size_t)a3, a4);
+        case SYS_SHM_CREATE: return (uint64_t)shared_memory_create(task_current(), a1);
+        case SYS_SHM_MAP: return (uint64_t)shared_memory_map(task_current(), (int64_t)a1);
+        case SYS_SHM_CLOSE: return (uint64_t)shared_memory_close(task_current(), (int64_t)a1);
         default: (void)a4; (void)a5; (void)a6; return (uint64_t)-1;
     }
 }

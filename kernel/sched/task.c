@@ -1,6 +1,7 @@
 #include "task.h"
 #include "mm/vmm.h"
 #include "mm/heap.h"
+#include "mm/shared_memory.h"
 #include "x64/paging.h"
 #include "x64/tss.h"
 #include "log/kprintf.h"
@@ -85,6 +86,13 @@ uint64_t task_fork(uint64_t *user_frame) {
     child->rgid = current->rgid;
     child->mmap_next = current->mmap_next;
     for (size_t i = 0; i < sizeof(child->cwd); ++i) child->cwd[i] = current->cwd[i];
+    if (shared_memory_fork(current, child) != 0) {
+        shared_memory_task_destroy(child, child->pml4);
+        paging_free_pml4(child->pml4);
+        vmm_unmap(stack, KSTACK_SIZE);
+        kfree(child);
+        return (uint64_t)-1;
+    }
     child->kstack_top = stack + KSTACK_SIZE;
     uint64_t *child_frame = (uint64_t *)(child->kstack_top - USER_FRAME_SIZE);
     for (size_t i = 0; i < USER_FRAME_SIZE / sizeof(uint64_t); ++i) child_frame[i] = user_frame[i];
@@ -96,6 +104,7 @@ uint64_t task_fork(uint64_t *user_frame) {
 int task_replace_address_space(uint64_t *pml4) {
     if (!current || !pml4 || current == idle_task) return -1;
     uint64_t *old = current->pml4;
+    shared_memory_detach_mappings(current, old);
     current->pml4 = pml4;
     current->mmap_next = USER_MMAP_BASE;
     paging_switch(pml4);
@@ -120,6 +129,7 @@ static void reap_task(struct task *target) {
     if (previous->next != target || target == current) return;
     previous->next = target->next;
     if (target->kstack_top >= KSTACK_SIZE) vmm_unmap(target->kstack_top - KSTACK_SIZE, KSTACK_SIZE);
+    shared_memory_task_destroy(target, target->pml4);
     paging_free_pml4(target->pml4);
     kfree(target);
 }

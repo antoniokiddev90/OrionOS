@@ -1,4 +1,5 @@
 #include "user_mmap.h"
+#include "shared_memory.h"
 #include "../sched/task.h"
 #include "../x64/paging.h"
 #include "../x64/pmm.h"
@@ -14,6 +15,7 @@ static int range_inside_mmap(uint64_t address, uint64_t size) {
 
 static void release_range(struct task *task, uint64_t address, uint64_t size) {
     for (uint64_t offset = 0; offset < size; offset += PAGE_SIZE) {
+        if (shared_memory_unmap_page(task, task->pml4, address + offset)) continue;
         uint64_t physical = 0;
         if (paging_unmap_user_page_in(task->pml4, address + offset, &physical) == 1) pmm_free_frame(physical);
     }

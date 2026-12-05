@@ -34,6 +34,7 @@ CFILES=kernel/main.c \
        kernel/x64/syscall.c \
        kernel/mm/vmm.c \
        kernel/mm/heap.c \
+       kernel/mm/shared_memory.c \
        kernel/sched/task.c \
        kernel/ipc/ipc.c \
        kernel/block/ata.c \
@@ -69,7 +70,7 @@ endif
 >$(NASM) $(ASFLAGS) $< -o $@
 build/user:
 >mkdir -p build/user
-build/user/libc.o: user/libc/libc.c user/libc/include/stddef.h user/libc/include/stdint.h user/libc/include/stdio.h user/libc/include/stdlib.h user/libc/include/string.h user/libc/include/unistd.h user/libc/include/fcntl.h user/libc/include/sys/stat.h user/libc/include/syscalls.h user/libc/include/sys/network.h user/libc/include/sys/ioctl.h user/libc/include/sys/ipc.h | build/user
+build/user/libc.o: user/libc/libc.c user/libc/include/stddef.h user/libc/include/stdint.h user/libc/include/stdio.h user/libc/include/stdlib.h user/libc/include/string.h user/libc/include/unistd.h user/libc/include/fcntl.h user/libc/include/sys/stat.h user/libc/include/syscalls.h user/libc/include/sys/network.h user/libc/include/sys/ioctl.h user/libc/include/sys/ipc.h user/libc/include/sys/shm.h | build/user
 >$(CC) $(USER_CFLAGS) -c $< -o $@
 build/user/start.o: user/libc/start.c user/libc/include/stdint.h user/libc/include/stdlib.h | build/user
 >$(CC) $(USER_CFLAGS) -c $< -o $@

@@ -9,6 +9,7 @@
 #include <sys/ioctl.h>
 #include <sys/ipc.h>
 #include <sys/network.h>
+#include <sys/shm.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
 #define LIBC_HEAP_SIZE 65536
@@ -34,6 +35,12 @@ long orion_syscall3(uint64_t number, uint64_t first, uint64_t second, uint64_t t
     __asm__ volatile("int $0x9E" : "=a"(result) : "a"(number), "D"(first), "S"(second), "d"(third) : "rcx", "r11", "memory");
     return (long)result;
 }
+orion_shm_handle_t shm_create(size_t size) { return (orion_shm_handle_t)orion_syscall1(ORION_SYS_SHM_CREATE, (uint64_t)size); }
+void *shm_map(orion_shm_handle_t handle) {
+    long result = orion_syscall1(ORION_SYS_SHM_MAP, (uint64_t)handle);
+    return result < 0 ? MAP_FAILED : (void *)(uintptr_t)result;
+}
+int shm_close(orion_shm_handle_t handle) { return (int)orion_syscall1(ORION_SYS_SHM_CLOSE, (uint64_t)handle); }
 ssize_t read(int descriptor, void *buffer, size_t size) { return (ssize_t)orion_syscall3(ORION_SYS_READ, (uint64_t)descriptor, (uint64_t)buffer, size); }
 ssize_t write(int descriptor, const void *buffer, size_t size) { return (ssize_t)orion_syscall3(ORION_SYS_WRITE, (uint64_t)descriptor, (uint64_t)buffer, size); }
 int open(const char *path, int flags, ...) {
