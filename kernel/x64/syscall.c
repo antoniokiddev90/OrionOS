@@ -62,6 +62,7 @@
 #define SYS_SHM_CREATE 45
 #define SYS_SHM_MAP 46
 #define SYS_SHM_CLOSE 47
+#define SYS_IPC_TRY_RECEIVE 48
 #define USER_ARG_MAX 16
 #define USER_STRING_MAX 255
 #define USER_IO_MAX 65536
@@ -437,6 +438,12 @@ static uint64_t sys_ipc_receive(uint64_t sender_filter, uint64_t address, size_t
     if (sender_address && !user_range_writable(sender_address, sizeof(uint64_t))) return (uint64_t)-1;
     return (uint64_t)ipc_receive(task->pid, sender_filter, (void *)address, capacity, sender_address ? (uint64_t *)sender_address : NULL);
 }
+static uint64_t sys_ipc_try_receive(uint64_t sender_filter, uint64_t address, size_t capacity, uint64_t sender_address) {
+    struct task *task = task_current();
+    if (!task || !capacity || capacity > IPC_MAX_MESSAGE || !user_range_writable(address, capacity)) return (uint64_t)-1;
+    if (sender_address && !user_range_writable(sender_address, sizeof(uint64_t))) return (uint64_t)-1;
+    return (uint64_t)ipc_try_receive(task->pid, sender_filter, (void *)address, capacity, sender_address ? (uint64_t *)sender_address : NULL);
+}
 
 uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6, uint64_t *frame) {
     switch (number) {
@@ -535,6 +542,7 @@ uint64_t syscall_dispatch(uint64_t number, uint64_t a1, uint64_t a2, uint64_t a3
         case SYS_IOCTL: return sys_ioctl((int)a1, (unsigned long)a2, a3);
         case SYS_IPC_SEND: return sys_ipc_send(a1, a2, (size_t)a3);
         case SYS_IPC_RECEIVE: return sys_ipc_receive(a1, a2, (size_t)a3, a4);
+        case SYS_IPC_TRY_RECEIVE: return sys_ipc_try_receive(a1, a2, (size_t)a3, a4);
         case SYS_SHM_CREATE: return (uint64_t)shared_memory_create(task_current(), a1);
         case SYS_SHM_MAP: return (uint64_t)shared_memory_map(task_current(), (int64_t)a1);
         case SYS_SHM_CLOSE: return (uint64_t)shared_memory_close(task_current(), (int64_t)a1);

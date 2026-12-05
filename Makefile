@@ -50,11 +50,13 @@ ASMFILES=boot/boot.asm \
          kernel/x64/isr.asm
 OBJECTS=$(CFILES:.c=.o) $(ASMFILES:.asm=.o)
 USER_PROGRAMS=$(basename $(notdir $(wildcard user/util/*.c)))
-USER_ELFS=$(addprefix build/user/,$(addsuffix .elf,$(USER_PROGRAMS))) build/user/pkg.elf
+USER_ELFS=$(addprefix build/user/,$(addsuffix .elf,$(USER_PROGRAMS))) build/user/pkg.elf build/user/orion-gui.elf build/user/snake.elf build/user/orion-de.elf
 USER_COMMON=build/user/start.o build/user/libc.o build/user/mman.o build/user/malloc.o build/user/resolver.o
 ORION_AS_OBJECTS=$(patsubst user/orion-as/%.c,build/user/orion-as/%.o,$(wildcard user/orion-as/*.c))
 ORION_LD_OBJECTS=$(patsubst user/orion-ld/%.c,build/user/orion-ld/%.o,$(wildcard user/orion-ld/*.c))
 ORION_CC_OBJECTS=$(patsubst user/orion-cc/%.c,build/user/orion-cc/%.o,$(wildcard user/orion-cc/*.c))
+ORION_GUI_DIR=build/user/orion-gui
+ORION_DE_DIR=build/user/orion-de
 TOOLCHAIN_ELFS=build/user/orion-as.elf build/user/orion-ld.elf build/user/orion-cc.elf
 LINUX_BIN=build/host/bin
 LINUX_TOOLS=$(LINUX_BIN)/orion-as $(LINUX_BIN)/orion-ld $(LINUX_BIN)/orion-cc
@@ -116,6 +118,20 @@ build/user/orion-ld.elf: $(ORION_LD_OBJECTS) $(USER_COMMON) user/user.ld
 >$(LD) -nostdlib -static -z max-page-size=0x1000 -T user/user.ld -o $@ $(USER_COMMON) $(ORION_LD_OBJECTS)
 build/user/orion-cc.elf: $(ORION_CC_OBJECTS) $(USER_COMMON) user/user.ld
 >$(LD) -nostdlib -static -z max-page-size=0x1000 -T user/user.ld -o $@ $(USER_COMMON) $(ORION_CC_OBJECTS)
+$(ORION_GUI_DIR):
+>mkdir -p $@
+$(ORION_GUI_DIR)/%.o: user/orion-gui/%.c user/orion-gui/orion_gui.h user/orion-gui/orion_gui_proto.h | $(ORION_GUI_DIR)
+>$(CC) $(USER_CFLAGS) -Iuser/orion-gui -c $< -o $@
+build/user/orion-gui.elf: $(ORION_GUI_DIR)/orion_gui_server.o $(USER_COMMON) user/user.ld
+>$(LD) -nostdlib -static -z max-page-size=0x1000 -T user/user.ld -o $@ $(USER_COMMON) $(ORION_GUI_DIR)/orion_gui_server.o
+build/user/snake.elf: $(ORION_GUI_DIR)/snake.o $(ORION_GUI_DIR)/orion_gui_api.o $(USER_COMMON) user/user.ld
+>$(LD) -nostdlib -static -z max-page-size=0x1000 -T user/user.ld -o $@ $(USER_COMMON) $(ORION_GUI_DIR)/snake.o $(ORION_GUI_DIR)/orion_gui_api.o
+$(ORION_DE_DIR):
+>mkdir -p $@
+$(ORION_DE_DIR)/orion_de.o: user/orion-de/orion_de.c user/orion-gui/orion_gui.h user/orion-gui/orion_gui_proto.h | $(ORION_DE_DIR)
+>$(CC) $(USER_CFLAGS) -Iuser/orion-gui -c $< -o $@
+build/user/orion-de.elf: $(ORION_DE_DIR)/orion_de.o $(ORION_GUI_DIR)/orion_gui_api.o $(USER_COMMON) user/user.ld
+>$(LD) -nostdlib -static -z max-page-size=0x1000 -T user/user.ld -o $@ $(USER_COMMON) $(ORION_DE_DIR)/orion_de.o $(ORION_GUI_DIR)/orion_gui_api.o
 user: build/user/init.elf $(USER_ELFS) $(TOOLCHAIN_ELFS)
 $(LINUX_BIN):
 >mkdir -p $(LINUX_BIN)

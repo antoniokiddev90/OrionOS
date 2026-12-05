@@ -60,6 +60,10 @@ int64_t ipc_receive(uint64_t receiver, uint64_t sender_filter, void *message, si
         __asm__ volatile("sti; hlt; cli" : : : "memory");
     }
 }
+int64_t ipc_try_receive(uint64_t receiver, uint64_t sender_filter, void *message, size_t capacity, uint64_t *sender_out) {
+    if (!receiver || !message || !capacity) return -1;
+    return receive_one(receiver, sender_filter, message, capacity, sender_out);
+}
 void ipc_process_exit(uint64_t pid) {
     for (size_t i = 0; i < IPC_QUEUE_SLOTS; ++i) {
         if (messages[i].used && messages[i].receiver == pid) messages[i].used = 0;

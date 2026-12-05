@@ -7,5 +7,6 @@
 #define O_EXCL 128
 #define O_TRUNC 512
 #define O_APPEND 1024
+#define O_NONBLOCK 2048
 int open(const char *path, int flags, ...);
 #endif

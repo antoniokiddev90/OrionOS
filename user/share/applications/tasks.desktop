@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Tasks
+Exec=/bin/orion-de --app tasks
+X-Orion-Internal=tasks

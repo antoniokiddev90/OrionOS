@@ -362,6 +362,7 @@ int64_t vfs_read(int descriptor, void *buffer, size_t size) {
             int available = item->kind == VFS_KIND_KEYBOARD ? atkbd_read_event(&event) : ps2mouse_read_event(&event);
             if (!available) {
                 if (count) break;
+                if (item->flags & VFS_O_NONBLOCK) return 0;
                 __asm__ volatile("sti; hlt; cli" : : : "memory");
                 continue;
             }

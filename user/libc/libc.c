@@ -137,6 +137,7 @@ int mkdir(const char *path, mode_t mode) { (void)mode; return (int)orion_syscall
 int unlink(const char *path) { return (int)orion_syscall1(ORION_SYS_UNLINK, (uint64_t)path); }
 long orion_ipc_send(uint64_t receiver_pid, const void *message, size_t size) { return orion_syscall3(ORION_SYS_IPC_SEND, receiver_pid, (uint64_t)message, size); }
 long orion_ipc_receive(uint64_t sender_pid, void *message, size_t capacity, uint64_t *sender_out) { return orion_syscall4(ORION_SYS_IPC_RECEIVE, sender_pid, (uint64_t)message, capacity, (uint64_t)sender_out); }
+long orion_ipc_try_receive(uint64_t sender_pid, void *message, size_t capacity, uint64_t *sender_out) { return orion_syscall4(ORION_SYS_IPC_TRY_RECEIVE, sender_pid, (uint64_t)message, capacity, (uint64_t)sender_out); }
 void exit(int status) { (void)orion_syscall1(ORION_SYS_EXIT, (uint64_t)status); for (;;) __asm__ volatile("hlt"); }
 size_t strlen(const char *text) { size_t length = 0; while (text[length]) ++length; return length; }
 int strcmp(const char *left, const char *right) { while (*left && *left == *right) { ++left; ++right; } return (unsigned char)*left - (unsigned char)*right; }

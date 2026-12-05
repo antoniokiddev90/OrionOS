@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Terminal
+Exec=/bin/orion-de --app terminal
+X-Orion-Internal=terminal
