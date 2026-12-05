@@ -32,6 +32,14 @@ static int window_fullscreen;
 static int close_requested;
 static int restart_client;
 static uint8_t line_buffer[GUI_MAX_LINE_BYTES];
+static const uint16_t cursor_outline[16] = {
+    0x8000, 0xC000, 0xE000, 0xF000, 0xF800, 0xFC00, 0xFE00, 0xFF00,
+    0xFF80, 0xFFC0, 0xFE00, 0xDC00, 0x8E00, 0x0600, 0x0700, 0x0300
+};
+static const uint16_t cursor_fill[16] = {
+    0x0000, 0x4000, 0x6000, 0x7000, 0x7800, 0x7C00, 0x7E00, 0x7F00,
+    0x7F80, 0x7FC0, 0x7C00, 0x5C00, 0x0C00, 0x0400, 0x0000, 0x0000
+};
 static size_t text_length(const char *text) {
     size_t length = 0;
     while (text[length]) ++length;
@@ -128,26 +136,28 @@ static void window_origin(uint32_t *x, uint32_t *y) {
         *y = (screen.height - window_height) / 2;
     }
 }
-static int render_region(uint32_t dirty_x, uint32_t dirty_y, uint32_t dirty_width, uint32_t dirty_height, int full) {
-    if (framebuffer_fd < 0 || !screen.width || !screen.height || !dirty_width || !dirty_height) return -1;
+static int cursor_pixel(uint32_t x, uint32_t y, uint32_t *color) {
+    if (x < pointer_x || y < pointer_y) return 0;
+    uint32_t local_x = x - pointer_x;
+    uint32_t local_y = y - pointer_y;
+    if (local_x >= 16 || local_y >= 16) return 0;
+    uint16_t bit = (uint16_t)(0x8000u >> local_x);
+    if (!(cursor_outline[local_y] & bit)) return 0;
+    *color = cursor_fill[local_y] & bit ? 0x00FFFFFF : 0x00000000;
+    return 1;
+}
+static int render_screen_region(uint32_t x0, uint32_t y0, uint32_t width, uint32_t height) {
+    if (framebuffer_fd < 0 || !screen.width || !screen.height || !width || !height) return -1;
+    if (x0 >= screen.width || y0 >= screen.height) return 0;
+    if (width > screen.width - x0) width = screen.width - x0;
+    if (height > screen.height - y0) height = screen.height - y0;
     uint32_t bytes_per_pixel = (screen.bits_per_pixel + 7) / 8;
     if (!bytes_per_pixel || (uint64_t)screen.width * bytes_per_pixel > sizeof(line_buffer)) return -1;
     uint32_t window_x = 0;
     uint32_t window_y = 0;
     if (window_created) window_origin(&window_x, &window_y);
-    uint32_t x0 = 0;
-    uint32_t y0 = 0;
-    uint32_t x1 = screen.width;
-    uint32_t y1 = screen.height;
-    if (!full && window_created && !window_minimized) {
-        if (dirty_x >= window_width || dirty_y >= window_height) return 0;
-        if (dirty_width > window_width - dirty_x) dirty_width = window_width - dirty_x;
-        if (dirty_height > window_height - dirty_y) dirty_height = window_height - dirty_y;
-        x0 = window_x + dirty_x;
-        y0 = window_y + dirty_y;
-        x1 = x0 + dirty_width;
-        y1 = y0 + dirty_height;
-    }
+    uint32_t x1 = x0 + width;
+    uint32_t y1 = y0 + height;
     for (uint32_t y = y0; y < y1; ++y) {
         uint32_t x = x0;
         while (x < x1) {
@@ -163,6 +173,8 @@ static int render_region(uint32_t dirty_x, uint32_t dirty_y, uint32_t dirty_widt
                     uint32_t local_y = y - window_y;
                     color = surface->pixels[(size_t)local_y * surface->stride + local_x];
                 }
+                uint32_t cursor_color;
+                if (cursor_pixel(screen_x, y, &cursor_color)) color = cursor_color;
                 write_encoded_pixel(line_buffer + (size_t)i * bytes_per_pixel, color, bytes_per_pixel);
             }
             uint64_t offset = (uint64_t)y * screen.pitch + (uint64_t)x * bytes_per_pixel;
@@ -174,6 +186,18 @@ static int render_region(uint32_t dirty_x, uint32_t dirty_y, uint32_t dirty_widt
         }
     }
     return 0;
+}
+static int render_region(uint32_t dirty_x, uint32_t dirty_y, uint32_t dirty_width, uint32_t dirty_height, int full) {
+    if (framebuffer_fd < 0 || !screen.width || !screen.height || !dirty_width || !dirty_height) return -1;
+    if (full || !window_created || window_minimized)
+        return render_screen_region(0, 0, screen.width, screen.height);
+    if (dirty_x >= window_width || dirty_y >= window_height) return 0;
+    if (dirty_width > window_width - dirty_x) dirty_width = window_width - dirty_x;
+    if (dirty_height > window_height - dirty_y) dirty_height = window_height - dirty_y;
+    uint32_t window_x = 0;
+    uint32_t window_y = 0;
+    window_origin(&window_x, &window_y);
+    return render_screen_region(window_x + dirty_x, window_y + dirty_y, dirty_width, dirty_height);
 }
 static void send_key_event(const struct orion_input_event *event) {
     if (!client_pid) return;
@@ -229,10 +253,17 @@ static void poll_input(void) {
                 if (next_y < 0) next_y = 0;
                 if (next_x >= screen.width) next_x = screen.width - 1;
                 if (next_y >= screen.height) next_y = screen.height - 1;
-                int changed = (uint32_t)next_x != pointer_x || (uint32_t)next_y != pointer_y || events[i].buttons != pointer_buttons;
+                uint32_t old_x = pointer_x;
+                uint32_t old_y = pointer_y;
+                int moved = (uint32_t)next_x != pointer_x || (uint32_t)next_y != pointer_y;
+                int changed = moved || events[i].buttons != pointer_buttons;
                 pointer_x = (uint32_t)next_x;
                 pointer_y = (uint32_t)next_y;
                 pointer_buttons = events[i].buttons;
+                if (moved) {
+                    (void)render_screen_region(old_x, old_y, 16, 16);
+                    (void)render_screen_region(pointer_x, pointer_y, 16, 16);
+                }
                 if (changed) send_mouse_event();
             }
         }
