@@ -1,5 +1,6 @@
 #include "paging.h"
 #include "pmm.h"
+#include "../mm/shared_memory.h"
 #include <stddef.h>
 
 static uint64_t *kernel_pml4;
@@ -192,21 +193,40 @@ void paging_free_pml4(uint64_t *pml4) {
     pmm_free_frame((uint64_t)pml4);
 }
 
-int paging_clone_user_pages(uint64_t *source, uint64_t *destination) {
+int paging_clone_user_pages(const struct task *owner, uint64_t *source, uint64_t *destination) {
     if (!source || !destination) return -1;
-    for (uint64_t va = USER_SPACE_BASE; va < USER_SPACE_END; va += PAGE_SIZE) {
-        uint64_t *source_table = walk_table(source, va, 0);
-        if (!source_table) continue;
-        uint64_t entry = source_table[(va >> 12) & 0x1ff];
-        if (!(entry & PTE_PRESENT) || !(entry & PTE_USER)) continue;
-        uint64_t physical = pmm_alloc_frame();
-        if (!physical) return -1;
-        uint8_t *to = (uint8_t *)physical;
-        uint8_t *from = (uint8_t *)(entry & PTE_ADDR_MASK);
-        for (size_t i = 0; i < PAGE_SIZE; ++i) to[i] = from[i];
-        if (paging_map_user_page_protection_in(destination, va, physical, (entry & PTE_WRITE) != 0, (entry & PTE_NX) == 0) != 0) {
-            pmm_free_frame(physical);
-            return -1;
+    uint64_t first_pml4 = (USER_SPACE_BASE >> 39) & 0x1ff;
+    uint64_t last_pml4 = ((USER_SPACE_END - 1) >> 39) & 0x1ff;
+    for (uint64_t pml4_index = first_pml4; pml4_index <= last_pml4; ++pml4_index) {
+        uint64_t pml4_entry = source[pml4_index];
+        if (!(pml4_entry & PTE_PRESENT) || (pml4_entry & PTE_HUGE)) continue;
+        uint64_t *pdpt = (uint64_t *)(pml4_entry & PTE_ADDR_MASK);
+        for (uint64_t pdpt_index = 0; pdpt_index < 512; ++pdpt_index) {
+            uint64_t pdpt_entry = pdpt[pdpt_index];
+            if (!(pdpt_entry & PTE_PRESENT) || (pdpt_entry & PTE_HUGE)) continue;
+            uint64_t *pd = (uint64_t *)(pdpt_entry & PTE_ADDR_MASK);
+            for (uint64_t pd_index = 0; pd_index < 512; ++pd_index) {
+                uint64_t pd_entry = pd[pd_index];
+                if (!(pd_entry & PTE_PRESENT) || (pd_entry & PTE_HUGE)) continue;
+                uint64_t *pt = (uint64_t *)(pd_entry & PTE_ADDR_MASK);
+                for (uint64_t pt_index = 0; pt_index < 512; ++pt_index) {
+                    uint64_t va = (pml4_index << 39) | (pdpt_index << 30) | (pd_index << 21) | (pt_index << 12);
+                    if (va < USER_SPACE_BASE || va >= USER_SPACE_END) continue;
+                    uint64_t entry = pt[pt_index];
+                    if (!(entry & PTE_PRESENT) || !(entry & PTE_USER) || shared_memory_page_is_shared(owner, va)) continue;
+                    uint64_t physical = pmm_alloc_frame();
+                    if (!physical) return -1;
+                    uint8_t *to = (uint8_t *)physical;
+                    uint8_t *from = (uint8_t *)(entry & PTE_ADDR_MASK);
+                    for (size_t i = 0; i < PAGE_SIZE; ++i) to[i] = from[i];
+                    if (paging_map_user_page_protection_in(destination, va, physical,
+                                                          (entry & PTE_WRITE) != 0,
+                                                          (entry & PTE_NX) == 0) != 0) {
+                        pmm_free_frame(physical);
+                        return -1;
+                    }
+                }
+            }
         }
     }
     return 0;

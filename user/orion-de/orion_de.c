@@ -774,6 +774,40 @@ static void get_content_rect(struct de_state *state, int32_t *x, int32_t *y, uin
     *width = window_width > 24 ? window_width - 24 : window_width;
     *height = window_height > title_height + 24 ? window_height - title_height - 24 : window_height;
 }
+static int present_app_content(struct de_state *state) {
+    int32_t x, y;
+    uint32_t width, height;
+    get_content_rect(state, &x, &y, &width, &height);
+    return orion_gui_present(&state->gui, x, y, width, height);
+}
+static int present_app_window(struct de_state *state) {
+    struct orion_gui_context *gui = &state->gui;
+    int32_t x, y;
+    uint32_t width, height;
+    get_window_rect(state, &x, &y, &width, &height);
+    if (x < 0 || y < 0 || (uint32_t)x >= gui->window_width || (uint32_t)y >= gui->window_height) return 0;
+    uint32_t available_width = gui->window_width - (uint32_t)x;
+    uint32_t available_height = gui->window_height - (uint32_t)y;
+    if (width > available_width) width = available_width;
+    else if (available_width - width < 4) width = available_width;
+    else width += 4;
+    if (height > available_height) height = available_height;
+    else if (available_height - height < 5) height = available_height;
+    else height += 5;
+    return orion_gui_present(gui, x, y, width, height);
+}
+static int present_menu_region(struct de_state *state) {
+    int32_t menu_y, list_y;
+    uint32_t menu_height;
+    size_t visible;
+    get_menu_layout(state, &menu_y, &menu_height, &visible, &list_y);
+    (void)menu_height;
+    (void)visible;
+    (void)list_y;
+    if (menu_y < 0 || (uint32_t)menu_y >= state->gui.window_height) return 0;
+    uint32_t width = state->gui.window_width < 236 ? state->gui.window_width : 236;
+    return orion_gui_present(&state->gui, 0, menu_y, width, state->gui.window_height - (uint32_t)menu_y);
+}
 static int point_in(int32_t px, int32_t py, int32_t x, int32_t y, uint32_t width, uint32_t height) {
     return px >= x && py >= y && (uint32_t)(px - x) < width && (uint32_t)(py - y) < height;
 }
@@ -1044,18 +1078,59 @@ int main(int argc, char **argv) {
     terminal_add_text(&state, "Type help to see available commands.");
     files_refresh(&state);
     int redraw = 1;
+    int redraw_full = 1;
+    int redraw_window = 0;
+    int redraw_menu = 0;
+    int redraw_content = 0;
     while (state.gui.connected) {
         if (redraw) {
             draw_scene(&state);
-            if (orion_gui_present(&state.gui, 0, 0, state.gui.window_width, state.gui.window_height) != 0) break;
+            int result = 0;
+            if (redraw_full) result = orion_gui_present(&state.gui, 0, 0, state.gui.window_width, state.gui.window_height);
+            else {
+                if (redraw_window) result = present_app_window(&state);
+                if (!result && redraw_menu) result = present_menu_region(&state);
+                if (!result && !redraw_window && !redraw_menu && redraw_content && state.active_app && !state.menu_open)
+                    result = present_app_content(&state);
+            }
+            if (result != 0) break;
             redraw = 0;
+            redraw_full = 0;
+            redraw_window = 0;
+            redraw_menu = 0;
+            redraw_content = 0;
         }
         struct orion_gui_event event;
-        int result = orion_gui_poll_event(&state.gui, &event);
-        if (result > 0) {
-            if (event.type == ORION_GUI_EVENT_MOUSE && state.gui.click_pending) handle_click(&state);
-            else if (event.type == ORION_GUI_EVENT_KEY) handle_key(&state, &event);
-            redraw = 1;
+        int result;
+        while ((result = orion_gui_poll_event(&state.gui, &event)) > 0) {
+            int previous_app = state.active_app;
+            int previous_menu = state.menu_open;
+            int changed = 0;
+            if (event.type == ORION_GUI_EVENT_MOUSE) {
+                if (state.gui.click_pending) {
+                    handle_click(&state);
+                    changed = 1;
+                }
+            } else if (event.type == ORION_GUI_EVENT_KEY) {
+                handle_key(&state, &event);
+                if (event.value && event.code != 42 && event.code != 54 && event.code != 29) changed = 1;
+            }
+            if (changed) {
+                int app_changed = state.active_app != previous_app;
+                int menu_changed = state.menu_open != previous_menu;
+                if (app_changed || menu_changed) {
+                    redraw = 1;
+                    if (app_changed && menu_changed) redraw_full = 1;
+                    else if (app_changed) redraw_window = 1;
+                    if (menu_changed) redraw_menu = 1;
+                } else if (state.menu_open) {
+                    redraw = 1;
+                    redraw_menu = 1;
+                } else if (state.active_app) {
+                    redraw = 1;
+                    redraw_content = 1;
+                }
+            }
         }
         sched_yield();
     }

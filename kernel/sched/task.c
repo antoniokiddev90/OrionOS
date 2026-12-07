@@ -70,7 +70,7 @@ uint64_t task_fork(uint64_t *user_frame) {
         return (uint64_t)-1;
     }
     child->pml4 = paging_new_pml4();
-    if (!child->pml4 || paging_clone_user_pages(current->pml4, child->pml4) != 0) {
+    if (!child->pml4 || paging_clone_user_pages(current, current->pml4, child->pml4) != 0) {
         if (child->pml4) paging_free_pml4(child->pml4);
         vmm_unmap(stack, KSTACK_SIZE);
         kfree(child);

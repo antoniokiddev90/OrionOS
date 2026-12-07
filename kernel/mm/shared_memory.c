@@ -69,6 +69,13 @@ static int page_is_mapped(uint64_t *pml4, uint64_t address) {
     uint64_t *table = paging_walk_in(pml4, address, 0);
     return table && (table[(address >> 12) & 0x1FF] & PTE_PRESENT);
 }
+int shared_memory_page_is_shared(const struct task *task, uint64_t address) {
+    if (!task) return 0;
+    address &= PAGE_MASK;
+    for (const struct shm_mapping *mapping = task->shm_mappings; mapping; mapping = mapping->next)
+        if (mapping->address == address) return 1;
+    return 0;
+}
 
 int64_t shared_memory_create(struct task *task, uint64_t size) {
     if (!task || !size || size > SHM_MAX_SIZE || size > UINT64_MAX - (PAGE_SIZE - 1)) return -1;
@@ -191,11 +198,12 @@ int shared_memory_fork(struct task *parent, struct task *child) {
         struct shm_mapping *copy = (struct shm_mapping *)kcalloc(1, sizeof(struct shm_mapping));
         if (!copy) return -1;
         uint64_t private_frame = 0;
-        if (paging_unmap_user_page_in(child->pml4, source->address, &private_frame) != 1) {
+        int unmapped = paging_unmap_user_page_in(child->pml4, source->address, &private_frame);
+        if (unmapped < 0) {
             kfree(copy);
             return -1;
         }
-        pmm_free_frame(private_frame);
+        if (unmapped == 1) pmm_free_frame(private_frame);
         if (paging_map_user_page_protection_in(child->pml4, source->address,
                                                source->object->frames[source->page_index], 1, 0) != 0) {
             kfree(copy);
