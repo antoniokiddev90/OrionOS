@@ -71,9 +71,6 @@ Note: To see all packages, go to https://orionos-repo.onrender.com/index.txt
 ```bash
 make run
 ```
-## About
-
-OrionOS is developed by Antonio, an 11-year-old who likes cats (but unfortunately doesn't have one)
 
 ## License
 MIT License
